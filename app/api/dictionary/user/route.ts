@@ -60,7 +60,7 @@ export async function POST(request: Request) {
   }
 }
 
-// DELETE - Remove a word from user's dictionary
+// DELETE - Remove a word from user's dictionary (by id or word)
 export async function DELETE(request: Request) {
   try {
     const user = await getCurrentUser()
@@ -70,15 +70,25 @@ export async function DELETE(request: Request) {
 
     const { searchParams } = new URL(request.url)
     const wordId = searchParams.get('id')
-    
-    if (!wordId) {
-      return NextResponse.json({ error: 'Word ID required' }, { status: 400 })
+    const word = searchParams.get('word')
+
+    if (!wordId && !word) {
+      return NextResponse.json({ error: 'Word ID or word required' }, { status: 400 })
     }
 
-    await sql`
-      DELETE FROM user_dictionary_words
-      WHERE id = ${wordId} AND user_id = ${user.id}
-    `
+    if (wordId) {
+      // Delete by ID
+      await sql`
+        DELETE FROM user_dictionary_words
+        WHERE id = ${wordId} AND user_id = ${user.id}
+      `
+    } else if (word) {
+      // Delete by word text
+      await sql`
+        DELETE FROM user_dictionary_words
+        WHERE word = ${word} AND user_id = ${user.id}
+      `
+    }
 
     return NextResponse.json({ success: true })
   } catch (error) {
