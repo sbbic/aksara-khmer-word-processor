@@ -36,7 +36,9 @@ export const metadata: Metadata = {
   authors: [{ name: "Aksara Pro" }],
   creator: "Aksara Pro",
   other: {
-    "google-adsense-account": "ca-REMOVED",
+    ...(process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID && {
+      "google-adsense-account": process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID,
+    }),
   },
   openGraph: {
     type: "website",
