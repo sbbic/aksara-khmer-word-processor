@@ -2,28 +2,28 @@ import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import createIntlMiddleware from 'next-intl/middleware'
 import { routing } from './i18n/routing'
+import { siteCsp } from './lib/site/csp'
 
 // Create the next-intl middleware
 const intlMiddleware = createIntlMiddleware(routing)
 
 // Security headers configuration
 function addSecurityHeaders(response: NextResponse) {
-  // Content Security Policy
-  // Note: Ad networks use many CDN/tracking domains - we allow broader HTTPS for connect-src
+  // Content Security Policy. siteCsp adds whatever this site's own analytics and ads need.
   const csp = [
     "default-src 'self'",
-    // Scripts: self + inline (for Next.js) + eval (for some libs) + ad networks + analytics
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pagead2.googlesyndication.com https://challenges.cloudflare.com https://www.googletagservices.com https://adservice.google.com https://static.cloudflareinsights.com https://a.magsrv.com https://a.pemsrv.com https://www.googletagmanager.com",
+    // Scripts: self + inline (for Next.js) + eval (for some libs) + Turnstile
+    ["script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com", ...siteCsp.script].join(" "),
     // Styles: self + inline (for styled components, Tailwind)
     "style-src 'self' 'unsafe-inline'",
-    // Images: self + https (for user avatars, ads) + data (for inline images)
+    // Images: self + https (for user avatars) + data (for inline images)
     "img-src 'self' https: data:",
     // Fonts: self + Google Fonts
     "font-src 'self' https://fonts.gstatic.com",
-    // Connect: Allow HTTPS broadly for ad network tracking/delivery + specific APIs
-    "connect-src 'self' https: wss://*.elevenlabs.io",
-    // Frames: required for Turnstile and ads (ExoClick uses iframes for interstitials)
-    "frame-src https://challenges.cloudflare.com https://googleads.g.doubleclick.net https://www.google.com https://tpc.googlesyndication.com https://*.pemsrv.com https://*.magsrv.com https://*.realsrv.com https://*.exoclick.com https://*.exosrv.com",
+    // Connect: self + ElevenLabs for voice
+    ["connect-src 'self' https://*.elevenlabs.io wss://*.elevenlabs.io", ...siteCsp.connect].join(" "),
+    // Frames: required for Turnstile
+    ["frame-src https://challenges.cloudflare.com", ...siteCsp.frame].join(" "),
     // Prevent this site from being embedded in iframes
     "frame-ancestors 'none'",
     // Media: self + ElevenLabs for voice

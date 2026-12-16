@@ -7,7 +7,6 @@ import { UserDictionaryWordsTab } from "./user-dictionary-words-tab"
 import { SpellCheckAddedWordsTab } from "./spell-check-added-words-tab"
 import { SpellCheckIgnoredWordsTab } from "./spell-check-ignored-words-tab"
 import { IgnoredDictionaryWordsTab } from "./ignored-dictionary-words-tab"
-import { UserAdControlTab } from "./user-ad-control-tab"
 import { StorageManagementTab } from "./storage-management-tab"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,28 +17,15 @@ import {
   ChevronRight,
   Menu,
   X,
-  Megaphone,
   HardDrive,
-  Mail,
 } from "lucide-react"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
-
-type NavItem = {
-  id: string
-  label: string
-  icon?: React.ReactNode
-  href?: string
-  children?: { id: string; label: string }[]
-}
+import { SiteAdminTab, siteNavigation } from "@/components/site/admin-sections"
+import type { NavItem } from "./nav-item"
 
 const navigation: NavItem[] = [
-  {
-    id: "email",
-    label: "Email Campaigns",
-    icon: <Mail className="h-4 w-4" />,
-    href: "/admin/email",
-  },
+  ...siteNavigation,
   {
     id: "voice-to-text",
     label: "Voice-to-Text",
@@ -68,14 +54,6 @@ const navigation: NavItem[] = [
     ],
   },
   {
-    id: "ads",
-    label: "Ads",
-    icon: <Megaphone className="h-4 w-4" />,
-    children: [
-      { id: "user-ads", label: "User Ad Control" },
-    ],
-  },
-  {
     id: "storage",
     label: "Storage",
     icon: <HardDrive className="h-4 w-4" />,
@@ -87,13 +65,9 @@ const navigation: NavItem[] = [
 
 export function AdminDashboard() {
   const [activeTab, setActiveTab] = useState("master")
-  const [expandedSections, setExpandedSections] = useState<string[]>([
-    "voice-to-text",
-    "word-breaking",
-    "spell-check",
-    "ads",
-    "storage",
-  ])
+  const [expandedSections, setExpandedSections] = useState<string[]>(
+    navigation.map((section) => section.id)
+  )
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const toggleSection = (sectionId: string) => {
@@ -133,12 +107,10 @@ export function AdminDashboard() {
         return <SpellCheckAddedWordsTab />
       case "spell-check-ignored":
         return <SpellCheckIgnoredWordsTab />
-      case "user-ads":
-        return <UserAdControlTab />
       case "storage-management":
         return <StorageManagementTab />
       default:
-        return <MasterReplacementsTab />
+        return <SiteAdminTab id={activeTab} />
     }
   }
 

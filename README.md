@@ -103,6 +103,16 @@ prisma/                            # Database schema
 messages/                          # i18n translations (en, km)
 ```
 
+## Making It Your Own
+
+These files are yours to change when you host your own copy:
+
+- `lib/site/metadata.ts` and `lib/site/url.ts` - site title, description, icons and address
+- `components/site/site-scripts.tsx` - analytics or other scripts, with their domains added in `lib/site/csp.ts`
+- `components/site/editor-frame.tsx` - anything you want around the editor
+- `app/[locale]/page.tsx` - home page (sends visitors to the editor by default)
+- `app/privacy/page.tsx` - your privacy policy
+
 ## Contributing
 
 Contributions are welcome! Please open an issue first to discuss what you'd like to change.

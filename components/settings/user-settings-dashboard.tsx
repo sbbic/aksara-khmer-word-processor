@@ -10,11 +10,11 @@ import { SpellCheckCustomWordsManager } from "./spell-check-custom-words-manager
 import { StorageUsage } from "./storage-usage"
 import { YourDataSection } from "./your-data-section"
 import { DangerZoneSection } from "./danger-zone-section"
-import { EmailPreferencesSection } from "./email-preferences-section"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft, BookOpen, SpellCheck, Mic, Settings } from "lucide-react"
 import { Link } from "@/i18n/navigation"
 import { LanguageSwitcher } from "@/components/language-switcher"
+import { SiteSettings } from "@/components/site/site-settings"
 
 export function UserSettingsDashboard() {
   const t = useTranslations('settings')
@@ -109,10 +109,7 @@ export function UserSettingsDashboard() {
           </TabsContent>
         </Tabs>
 
-        {/* Email Preferences Section */}
-        <div className="mt-8">
-          <EmailPreferencesSection />
-        </div>
+        <SiteSettings />
 
         {/* Your Data Section */}
         <div className="mt-8">

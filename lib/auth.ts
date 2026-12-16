@@ -11,11 +11,12 @@ import {
 } from "./email/email-service"
 import { checkRateLimit } from "./email/rate-limit"
 import { defaultLocale, isValidLocale } from "@/i18n/config"
+import { SITE_URL } from "@/lib/site/url"
 
 const APP_URL =
   process.env.NEXT_PUBLIC_BETTER_AUTH_URL ||
   process.env.BETTER_AUTH_URL ||
-  "https://aksarapro.app"
+  SITE_URL
 
 // Headers that carry the visitor's IP, in order of preference. Better Auth skips
 // any header holding more than one address, and if none is usable it rate-limits
@@ -196,7 +197,7 @@ export const auth = betterAuth({
   },
 
   trustedOrigins: [
-    process.env.BETTER_AUTH_URL || "https://aksarapro.app",
+    process.env.BETTER_AUTH_URL || SITE_URL,
   ],
 })
 
