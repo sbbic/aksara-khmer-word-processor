@@ -22,6 +22,9 @@ import { $isKhmerBreakNode } from '../nodes/khmer-break-node';
 import { useSpellCheckCustomWords } from '@/hooks/use-spell-check-custom-words';
 import { measurePerformance, isPerfDebugEnabled, isDebugEnabled } from '@/lib/debug';
 import { isTitle } from '@/lib/khmer-titles';
+import { hasNonStandardSpelling } from '@/lib/khmer-spelling-rules';
+import { useCompositionGate } from '@/hooks/use-composition-gate';
+import { useGrammarCheck } from '../contexts/grammar-check-context';
 
 /**
  * Cross-browser caret range from point helper
@@ -147,7 +150,7 @@ export function clearSpellCheckCache(): void {
 
 // Track previous span contents for incremental spell checking
 // Using WeakMap so removed spans are automatically garbage collected
-const previousSpanContents = new WeakMap<Element, string>();
+let previousSpanContents = new WeakMap<Element, string>();
 // Track all spans we've seen to detect removed ones
 let previousSpanSet = new Set<Element>();
 
@@ -156,7 +159,7 @@ let previousSpanSet = new Set<Element>();
  */
 export function clearSpanTracking(): void {
     previousSpanSet = new Set<Element>();
-    // WeakMap entries for removed elements will be garbage collected automatically
+    previousSpanContents = new WeakMap<Element, string>();
 }
 
 /**
@@ -285,6 +288,7 @@ export function KhmerSpellCheckPlugin() {
         spellCheckEnabled,
         setRequestSuggestionsHandler,
     } = useSpellCheck();
+    const { grammarCheckEnabled, spellingRules } = useGrammarCheck();
 
     // Fetch custom words (added and ignored)
     const { addedWordStrings, ignoredWordStrings, refresh: refreshCustomWords } = useSpellCheckCustomWords();
@@ -313,6 +317,7 @@ export function KhmerSpellCheckPlugin() {
     const scanDebounceRef = useRef<number | null>(null);
     const DEBOUNCE_MS = 100;
     const SCAN_DEBOUNCE_MS = 300;
+    const compositionGate = useCompositionGate(editor, SCAN_DEBOUNCE_MS);
 
     // CSS class name for misspelled words
     const MISSPELLED_CLASS = 'spellcheck-misspelled';
@@ -470,7 +475,7 @@ export function KhmerSpellCheckPlugin() {
             spans.forEach(span => {
                 span.classList.remove(MISSPELLED_CLASS);
             });
-            previousSpanSet = new Set<Element>();
+            clearSpanTracking(); // So switching it back on marks every word again
             return;
         }
 
@@ -539,6 +544,15 @@ export function KhmerSpellCheckPlugin() {
                     return;
                 }
 
+                // The grammar checker marks non-standard spellings and offers the standard
+                // form. Marking them as misspelled too would hide that behind spelling
+                // suggestions, so leave them to it while it is on.
+                if (grammarCheckEnabled && hasNonStandardSpelling(currentContent, spellingRules)) {
+                    span.classList.remove(MISSPELLED_CLASS);
+                    skippedCount++;
+                    return;
+                }
+
                 // Check each sub-word against user dictionaries and add to batch
                 let allSkipped = true;
                 for (const cleanWord of cleanWords) {
@@ -584,7 +598,7 @@ export function KhmerSpellCheckPlugin() {
             words: wordsToCheck,
             requestId
         });
-    }, [editor, workerReady, MISSPELLED_CLASS, debugMode, spellCheckEnabled, addedWordsSet, ignoredWordsSet]);
+    }, [editor, workerReady, MISSPELLED_CLASS, debugMode, spellCheckEnabled, addedWordsSet, ignoredWordsSet, grammarCheckEnabled, spellingRules]);
 
     // Register update listener to scan for misspellings on content change
     useEffect(() => {
@@ -599,7 +613,9 @@ export function KhmerSpellCheckPlugin() {
                 window.clearTimeout(scanDebounceRef.current);
             }
             scanDebounceRef.current = window.setTimeout(() => {
-                scanAndMarkMisspellings();
+                // A phrase being composed is not split into words yet, so it would be marked
+                // as one long misspelling.
+                compositionGate.run(scanAndMarkMisspellings);
             }, SCAN_DEBOUNCE_MS);
         });
 
@@ -610,10 +626,10 @@ export function KhmerSpellCheckPlugin() {
             if (scanDebounceRef.current) {
                 window.clearTimeout(scanDebounceRef.current);
             }
+            compositionGate.clear();
             unregister();
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [editor, workerReady, spellCheckEnabled]);
+    }, [editor, workerReady, scanAndMarkMisspellings, compositionGate]);
 
     // Immediately trigger scan when spellCheckEnabled changes (e.g., to clear markers when disabled)
     useEffect(() => {
@@ -621,15 +637,18 @@ export function KhmerSpellCheckPlugin() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [spellCheckEnabled]);
 
-    // Trigger scan when custom words change (added or ignored)
+    // Recheck every word when something other than the text decides what gets marked:
+    // custom words, or whether the grammar checker is covering non-standard spellings
     useEffect(() => {
         if (!workerReady) return;
         if (isDebugEnabled()) {
-            console.log('[SpellCheck] Custom words changed, rescanning document');
+            console.log('[SpellCheck] Custom words or spelling rules changed, rescanning document');
         }
+        clearSpanTracking();
+        pendingBatchCheckRef.current = null; // Results still on their way are out of date
         scanAndMarkMisspellings();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [addedWordsSet, ignoredWordsSet, workerReady]);
+    }, [addedWordsSet, ignoredWordsSet, grammarCheckEnabled, spellingRules, workerReady]);
 
     /**
      * For Khmer text, each TextNode after word-breaking represents a word segment.

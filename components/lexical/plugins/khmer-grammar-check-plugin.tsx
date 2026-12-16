@@ -12,13 +12,14 @@ import {
 import { useEffect, useRef, useCallback } from 'react';
 import { useGrammarCheck } from '../contexts/grammar-check-context';
 import { measurePerformance } from '@/lib/debug';
+import { cleanKhmerWord, hasNonStandardSpelling, parseSpellingRules, type SpellingRules } from '@/lib/khmer-spelling-rules';
 
 // CSS class name for non-standard spelling (blue underline)
 const GRAMMAR_CLASS = 'grammar-nonstandard';
 
 // Track previous span contents for incremental grammar checking
 // Using WeakMap so removed spans are automatically garbage collected
-const previousGrammarSpanContents = new WeakMap<Element, string>();
+let previousGrammarSpanContents = new WeakMap<Element, string>();
 // Track all spans we've seen to detect removed ones
 let previousGrammarSpanSet = new Set<Element>();
 
@@ -27,32 +28,12 @@ let previousGrammarSpanSet = new Set<Element>();
  */
 export function clearGrammarSpanTracking(): void {
     previousGrammarSpanSet = new Set<Element>();
-    // WeakMap entries for removed elements will be garbage collected automatically
-}
-
-// Check if text contains Khmer characters
-function containsKhmer(text: string): boolean {
-    return /[\u1780-\u17FF]/.test(text);
+    previousGrammarSpanContents = new WeakMap<Element, string>();
 }
 
 // Pattern for punctuation that can be attached to words
 // This includes ៗ (U+17D7) so it's preserved when replacing a word with a suggestion
 const PUNCTUATION_PATTERN = /[\u200B\u200C\u200D\u2060\u17D4-\u17DA.,!?;:'"()\[\]{}«»‹›""''–—…]/;
-
-// Clean a word by removing invisible characters, punctuation, and trimming.
-// IMPORTANT: This must handle all punctuation that might be attached to words,
-// including guillemets («»), smart quotes, and other typographic characters.
-// Without this, words like «អោយ or អស់»។ would fail dictionary lookups.
-// NOTE: ៗ (U+17D7) is removed here for dictionary lookup, but preserved during replacement via extractPunctuation.
-function cleanKhmerWord(text: string): string {
-    return text
-        .replace(/[\u200B\u200C\u200D\u2060]/g, '') // zero-width chars
-        .replace(/[\u17D4-\u17DA]/g, '') // Khmer punctuation (។ ៕ ៖ ៗ ៘ ៙ ៚)
-        .replace(/[.,!?;:'"()\[\]{}]/g, '') // common punctuation
-        .replace(/[«»‹›""'']/g, '') // guillemets and smart quotes
-        .replace(/[–—…]/g, '') // en-dash, em-dash, ellipsis
-        .trim();
-}
 
 // Extract leading and trailing punctuation from a word.
 // Returns { leading, core, trailing } where core is the actual word.
@@ -88,7 +69,7 @@ function extractPunctuation(text: string): { leading: string; core: string; trai
  */
 function checkSpanForGrammar(
     span: Element,
-    spellingRules: Map<string, { standard: string; alternatives: string[] }>
+    spellingRules: SpellingRules
 ): void {
     const text = span.textContent;
     if (!text || /^\s+$/.test(text)) {
@@ -96,62 +77,12 @@ function checkSpanForGrammar(
         return;
     }
 
-    // Split text by whitespace AND ZWSP to get individual words
-    const words = text.split(/[\s\u200B]+/).filter(w => w.length > 0);
-
-    // Check each word in this span for non-standard spellings
-    let hasNonStandard = false;
-
-    for (const word of words) {
-        // Clean the word to remove punctuation before dictionary lookup
-        const cleanWord = cleanKhmerWord(word);
-        if (!cleanWord || !containsKhmer(cleanWord)) continue;
-
-        const rule = spellingRules.get(cleanWord);
-        if (rule && rule.standard !== cleanWord) {
-            hasNonStandard = true;
-            break;
-        }
-    }
-
     // Add/remove class on the span
-    if (hasNonStandard) {
+    if (hasNonStandardSpelling(text, spellingRules)) {
         span.classList.add(GRAMMAR_CLASS);
     } else {
         span.classList.remove(GRAMMAR_CLASS);
     }
-}
-
-/**
- * Parse the multiple spellings file format:
- * - Lines starting with # are comments
- * - Format: alternative1|alternative2|...=standardized
- * - Or: alternative=standardized (for two-word mappings)
- */
-function parseSpellingRules(content: string): Map<string, { standard: string; alternatives: string[] }> {
-    const rules = new Map<string, { standard: string; alternatives: string[] }>();
-    
-    const lines = content.split('\n');
-    for (const line of lines) {
-        const trimmed = line.trim();
-        
-        // Skip empty lines and comments
-        if (!trimmed || trimmed.startsWith('#')) continue;
-        
-        // Parse the rule: alternatives=standard
-        const [alternativesPart, standard] = trimmed.split('=');
-        if (!alternativesPart || !standard) continue;
-        
-        const alternatives = alternativesPart.split('|').map(s => s.trim()).filter(Boolean);
-        const standardized = standard.trim();
-        
-        // Map each alternative to the standardized spelling
-        for (const alt of alternatives) {
-            rules.set(alt, { standard: standardized, alternatives });
-        }
-    }
-    
-    return rules;
 }
 
 export function KhmerGrammarCheckPlugin() {
@@ -226,7 +157,7 @@ export function KhmerGrammarCheckPlugin() {
             spans.forEach(span => {
                 span.classList.remove(GRAMMAR_CLASS);
             });
-            previousGrammarSpanSet = new Set<Element>();
+            clearGrammarSpanTracking(); // So switching it back on marks every word again
             return;
         }
 
