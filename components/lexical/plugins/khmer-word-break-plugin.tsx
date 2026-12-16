@@ -37,6 +37,7 @@ import {
   type ElementNode,
   createCommand,
 } from "lexical"
+import { useCompositionGate } from "@/hooks/use-composition-gate"
 
 // Custom command to force resegmentation after content is loaded
 export const FORCE_RESEGMENT_COMMAND = createCommand<void>("FORCE_RESEGMENT_COMMAND")
@@ -195,6 +196,9 @@ export function KhmerWordBreakPlugin({ breaker, showBreaks }: KhmerWordBreakPlug
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const idleCallbackRef = useRef<number | null>(null)
   const resegmentParagraphRef = useRef<(paragraph: ElementNode, cursorOffset: number | null) => void>(() => {})
+
+  // Resegmenting replaces text nodes, so it has to wait while one is being composed
+  const compositionGate = useCompositionGate(editor, RESEGMENT_DEBOUNCE_MS)
 
   // Initial mount: force resegment all paragraphs to ensure proper word boundaries
   useEffect(() => {
@@ -808,7 +812,7 @@ useEffect(() => {
     }
 
     // Store ref so it can be called from command handler
-    forceResegmentAllParagraphsRef.current = forceResegmentAllParagraphs
+    forceResegmentAllParagraphsRef.current = () => compositionGate.run(forceResegmentAllParagraphs)
 
     // Store resegmentParagraph ref for use in debounced processor
     resegmentParagraphRef.current = resegmentParagraph
@@ -945,7 +949,7 @@ useEffect(() => {
         // Phase 2: Schedule during idle time
         idleCallbackRef.current = scheduleIdleCallback(() => {
           idleCallbackRef.current = null
-          processPendingParagraphs()
+          compositionGate.run(processPendingParagraphs)
         })
       }, RESEGMENT_DEBOUNCE_MS)
     }
@@ -1120,11 +1124,12 @@ useEffect(() => {
         cancelIdleCallback(idleCallbackRef.current)
         idleCallbackRef.current = null
       }
+      compositionGate.clear()
       removeTransform()
       removePasteCommand()
       removeResegmentCommand()
     }
-  }, [editor, breaker, showBreaks])
+  }, [editor, breaker, showBreaks, compositionGate])
 
   return null
 }
