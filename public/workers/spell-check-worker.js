@@ -73,8 +73,10 @@ const suggestCache = new LRUCache(CACHE_MAX_SIZE);
 // IndexedDB Cache for parsed dictionary entries
 // ============================================================================
 
-// Bump this version when the dictionary file changes to invalidate cache
-const DICT_CACHE_VERSION = 1;
+// Start of the SHA-256 of km_symspell_dictionary.txt. Browsers keep their saved copy of
+// the dictionary until this changes. lib/spell-check-dictionary-version.test.ts fails
+// when it no longer matches the file, and prints the new value.
+const DICT_CACHE_VERSION = 'a50b9b7270c0';
 const IDB_DB_NAME = 'aksara-spellcheck';
 const IDB_STORE_NAME = 'dictionary';
 const IDB_KEY = 'km_symspell';
@@ -177,7 +179,8 @@ async function initDictionary() {
       }
     } else {
       // Fetch and parse dictionary from network
-      const response = await fetch('/dictionaries/km_symspell_dictionary.txt');
+      // Check for a newer file, or an old one could be saved under the new version
+      const response = await fetch('/dictionaries/km_symspell_dictionary.txt', { cache: 'no-cache' });
       if (!response.ok) {
         throw new Error(`Failed to fetch dictionary: ${response.status} ${response.statusText}`);
       }
