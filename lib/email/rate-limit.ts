@@ -6,7 +6,7 @@ export interface RateLimitResult {
   retryAfter?: number // seconds until reset
 }
 
-export type RateLimitType = 'verification_resend' | 'password_reset'
+export type RateLimitType = 'verification_resend' | 'password_reset' | 'existing_account'
 
 interface RateLimitConfig {
   maxRequests: number
@@ -19,6 +19,12 @@ const RATE_LIMITS: Record<RateLimitType, RateLimitConfig> = {
     windowSeconds: 60 * 60, // 1 hour
   },
   password_reset: {
+    maxRequests: 3,
+    windowSeconds: 60 * 60, // 1 hour
+  },
+  // Kept apart from verification_resend so that someone signing up with another
+  // person's address can't use up that person's resends.
+  existing_account: {
     maxRequests: 3,
     windowSeconds: 60 * 60, // 1 hour
   },

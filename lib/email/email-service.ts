@@ -122,6 +122,26 @@ export async function sendPasswordResetEmail(
 }
 
 /**
+ * Tell someone who signed up with an email they already use that they have an account
+ */
+export async function sendExistingAccountEmail(
+  to: string,
+  loginUrl: string,
+  resetUrl: string
+): Promise<SendEmailResult> {
+  const html = generateExistingAccountEmailHtml(loginUrl, resetUrl)
+
+  return sendEmail({
+    to,
+    subject: 'You already have an Aksara Pro account',
+    html,
+    headers: {
+      'X-Email-Type': 'existing-account',
+    },
+  })
+}
+
+/**
  * Escape user input for safe HTML interpolation
  */
 function escapeHtml(str: string): string {
@@ -317,6 +337,102 @@ function generatePasswordResetEmailHtml(resetUrl: string): string {
                         <td style="padding: 16px;">
                           <p style="margin: 0; font-size: 14px; color: #92400e;">
                             <strong>Security Notice:</strong> This link expires in 1 hour. If you didn't request a password reset, please ignore this email. Your password will remain unchanged.
+                          </p>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="padding: 32px 20px;">
+              <p style="margin: 0; font-size: 14px; color: #64748b;">
+                &copy; ${new Date().getFullYear()} Aksara Pro. The intelligent Khmer word processor.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+`
+}
+
+function generateExistingAccountEmailHtml(loginUrl: string, resetUrl: string): string {
+  const safeUrl = escapeHtml(loginUrl)
+  const safeResetUrl = escapeHtml(resetUrl)
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>You already have an account</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f1f5f9;" bgcolor="#f1f5f9">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f1f5f9;" bgcolor="#f1f5f9">
+    <tr>
+      <td align="center" style="padding: 40px 20px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; width: 100%;">
+          <!-- Header -->
+          <tr>
+            <td align="center" style="padding: 20px 0;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="background-color: #4f46e5; padding: 12px 16px; border-radius: 12px;" bgcolor="#4f46e5">
+                    <span style="color: #ffffff; font-size: 24px; font-weight: bold; line-height: 1;">អ</span>
+                  </td>
+                  <td style="padding-left: 12px;">
+                    <span style="font-size: 24px; font-weight: bold; color: #0f172a;">Aksara Pro</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Main Content Card -->
+          <tr>
+            <td>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px;" bgcolor="#ffffff">
+                <tr>
+                  <td style="padding: 40px;">
+                    <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: bold; color: #0f172a;">You Already Have an Account</h1>
+                    <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: #475569;">
+                      Someone, probably you, tried to sign up for Aksara Pro with this email address. You already have an account, so just sign in.
+                    </p>
+
+                    <!-- CTA Button -->
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 32px 0;">
+                      <tr>
+                        <td align="center" style="background-color: #4f46e5; border-radius: 8px;" bgcolor="#4f46e5">
+                          <a href="${safeUrl}" style="display: inline-block; padding: 16px 32px; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600;">
+                            Sign In
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+
+                    <p style="margin: 0 0 16px 0; font-size: 14px; color: #64748b;">
+                      Or copy and paste this link into your browser:
+                    </p>
+                    <p style="margin: 0 0 24px 0; font-size: 14px; word-break: break-all;">
+                      <a href="${safeUrl}" style="color: #3b82f6; text-decoration: underline;">${safeUrl}</a>
+                    </p>
+
+                    <!-- Forgotten Password -->
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 24px 0 0 0; background-color: #fef3c7; border-radius: 8px;" bgcolor="#fef3c7">
+                      <tr>
+                        <td style="padding: 16px;">
+                          <p style="margin: 0; font-size: 14px; color: #92400e;">
+                            <strong>Forgot your password?</strong> <a href="${safeResetUrl}" style="color: #92400e; text-decoration: underline;">Reset it here</a>. If this wasn't you, you can ignore this email. Nothing has changed on your account.
                           </p>
                         </td>
                       </tr>

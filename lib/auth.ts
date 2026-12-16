@@ -4,16 +4,28 @@ import { after } from "next/server"
 import { prisma } from "./prisma"
 import { isPbkdf2Hash, verifyPbkdf2Password } from "./password-migration"
 import {
+  sendExistingAccountEmail,
   sendPasswordResetEmail,
   sendVerificationEmail,
   isEmailConfigured,
 } from "./email/email-service"
+import { checkRateLimit } from "./email/rate-limit"
 import { defaultLocale, isValidLocale } from "@/i18n/config"
 
 const APP_URL =
   process.env.NEXT_PUBLIC_BETTER_AUTH_URL ||
   process.env.BETTER_AUTH_URL ||
   "https://aksarapro.app"
+
+// Headers that carry the visitor's IP, in order of preference. Better Auth skips
+// any header holding more than one address, and if none is usable it rate-limits
+// all visitors as one, so a few sign-ins would lock everyone out. The default
+// covers Cloudflare, then Railway or nginx, then a single proxy. Visitors can
+// forge headers their proxy doesn't overwrite, so narrow this if you can.
+const IP_HEADERS = (process.env.AUTH_IP_HEADERS || "cf-connecting-ip,x-real-ip,x-forwarded-for")
+  .split(",")
+  .map((header) => header.trim())
+  .filter(Boolean)
 
 // Build a locale-prefixed URL on the app side. Better Auth's `url` already
 // includes the right token, but we want the redirect target inside our app to
@@ -91,6 +103,24 @@ export const auth = betterAuth({
         console.error("Failed to send password reset email:", result.error)
       }
     },
+
+    // Sign-up answers the same way whether or not the email is taken, so nobody
+    // can probe for accounts. Email the owner instead, or they would wait for a
+    // verification link that never comes. Signing in also resends that link.
+    onExistingUserSignUp: async ({ user }, request) => {
+      if (!isEmailConfigured()) return
+      const { allowed } = await checkRateLimit(user.email, "existing_account")
+      if (!allowed) return
+      const locale = detectLocale(request)
+      const result = await sendExistingAccountEmail(
+        user.email,
+        withLocalePrefix("/login", locale),
+        withLocalePrefix("/forgot-password", locale)
+      )
+      if (!result.success) {
+        console.error("Failed to send existing account email:", result.error)
+      }
+    },
   },
 
   emailVerification: {
@@ -128,6 +158,7 @@ export const auth = betterAuth({
   advanced: {
     useSecureCookies: process.env.NODE_ENV === "production",
     cookiePrefix: "aksara",
+    ipAddress: { ipAddressHeaders: IP_HEADERS },
     backgroundTasks: {
       handler: (promise) => {
         after(promise.catch((err) => console.error("background task failed:", err)))
