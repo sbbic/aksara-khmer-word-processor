@@ -38,9 +38,12 @@ export async function DELETE(request: NextRequest) {
     // - SpellCheckAddedWord
     // - SpellCheckIgnoredWord
     // - UserReplacement
-    await prisma.user.delete({
-      where: { id: user.id },
-    })
+    // Email rate limits are keyed by address rather than by user, so the cascade
+    // misses them.
+    await prisma.$transaction([
+      prisma.user.delete({ where: { id: user.id } }),
+      prisma.emailRateLimit.deleteMany({ where: { identifier: user.email.toLowerCase() } }),
+    ])
 
     // Return success - the client will handle sign out and redirect
     // since the session is now invalid (user deleted)
