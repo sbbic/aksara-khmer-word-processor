@@ -52,8 +52,8 @@ function addSecurityHeaders(response: NextResponse) {
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // Skip i18n middleware for API routes, admin, blog, and privacy (English only)
-  if (pathname.startsWith('/api') || pathname.startsWith('/admin') || pathname.startsWith('/blog') || pathname.startsWith('/privacy')) {
+  // Skip i18n middleware for API routes and the pages outside app/[locale] (English only)
+  if (['/api', '/admin', '/blog', '/privacy', '/unsubscribe'].some((prefix) => pathname.startsWith(prefix))) {
     const response = NextResponse.next()
     return addSecurityHeaders(response)
   }
