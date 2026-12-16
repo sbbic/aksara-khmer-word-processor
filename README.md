@@ -53,7 +53,7 @@ Key parameters:
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/sbbic-khmer/aksara-khmer-word-processor.git
+   git clone https://github.com/sbbic/aksara-khmer-word-processor.git
    cd aksara-khmer-word-processor
    ```
 
