@@ -101,10 +101,10 @@ export function DataTransparencyNotice({
             </div>
           </div>
 
-          {/* We never share */}
+          {/* What we never sell */}
           <div className="bg-slate-50 dark:bg-slate-900/50 rounded-lg p-3 mt-4">
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              {t("neverShare")}
+              {t("neverSell")}
             </p>
           </div>
         </div>
